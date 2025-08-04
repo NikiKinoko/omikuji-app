@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>10%OFFくじアプリ</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- QR Code Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        /* Custom font for better aesthetics */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; /* Light blue-gray background */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .container {
+            background-color: #ffffff;
+            padding: 3rem;
+            border-radius: 1.5rem; /* More rounded corners */
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            text-align: center;
+            max-width: 500px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            animation: fadeIn 0.8s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fortune-display {
+            min-height: 80px; /* Ensure space even when empty */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5rem; /* Slightly smaller for the longer text */
+            font-weight: 700;
+            color: #334155; /* Darker text color */
+            transition: all 0.5s ease-in-out;
+            opacity: 0; /* Hidden by default */
+            transform: scale(0.8); /* Slightly scaled down by default */
+        }
+        .fortune-display.show {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .message-box {
+            background-color: #fef3c7; /* Light yellow for messages */
+            color: #92400e; /* Darker yellow text */
+            padding: 1rem;
+            border-radius: 0.75rem;
+            margin-top: 1rem;
+            font-size: 0.9rem;
+            display: none; /* Hidden by default */
+        }
+        .message-box.show {
+            display: block;
+            animation: slideIn 0.3s ease-out;
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .draw-button {
+            background: linear-gradient(to right, #6366f1, #8b5cf6); /* Gradient background */
+            color: white;
+            padding: 1rem 2rem;
+            border-radius: 9999px; /* Pill shape */
+            font-size: 1.25rem;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            outline: none;
+        }
+        .draw-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 20px -5px rgba(0, 0, 0, 0.2), 0 6px 10px -3px rgba(0, 0, 0, 0.1);
+        }
+        .draw-button:active {
+            transform: translateY(0);
+            box-shadow: 0 5px 10px -2px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .draw-button:disabled {
+            background: #cbd5e1; /* Gray background when disabled */
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        #qrcode {
+            margin: 1.5rem auto 0; /* Center the QR code */
+            padding: 1rem;
+            background-color: #f8fafc; /* Light background for QR code */
+            border-radius: 0.75rem;
+            box-shadow: inset 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+            max-width: 200px; /* Limit QR code size */
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="text-4xl font-bold text-gray-800 mb-4">一日一回 割引くじ</h1>
+        <p class="text-gray-600 mb-6">ボタンを押して10%OFFクーポンを当てよう！</p>
+
+        <div id="fortuneDisplay" class="fortune-display text-center">
+            <!-- くじの結果がここに表示されます -->
+        </div>
+
+        <div id="messageBox" class="message-box">
+            <!-- メッセージがここに表示されます -->
+        </div>
+
+        <button id="drawButton" class="draw-button">
+            くじを引く
+        </button>
+
+        <div class="mt-8">
+            <p class="text-gray-600 mb-4">このQRコードをスキャンして、アプリにアクセスできます。</p>
+            <div id="qrcode"></div>
+        </div>
+    </div>
+
+    <script>
+        // DOM要素の取得
+        const drawButton = document.getElementById('drawButton');
+        const fortuneDisplay = document.getElementById('fortuneDisplay');
+        const messageBox = document.getElementById('messageBox');
+        const qrcodeDiv = document.getElementById('qrcode');
+
+        // くじの結果メッセージ
+        const winningMessage10percent = 'おめでとうございます！\nプチ・ドメーヌ商品とたばこを除く商品2000円以上のお買い物で10％OFF！';
+        const winningMessage5percent = 'おめでとうございます！\n大吉が出ました！プチ・ドメーヌ商品とたばこを除く商品5％OFFになります！';
+        const badLuck5percentMessage = 'おめでとうございます！\n凶が10回出たので、プチ・ドメーヌ商品とたばこを除く商品5％OFFになります！';
+        const losingFortunes = ['中吉', '小吉', '吉', '凶'];
+        const FORTUNE_KEY = 'lastFortuneDrawTime'; // localStorageに保存するキー
+        const BADDRAW_COUNT_KEY = 'badDrawCount'; // 凶の回数を保存するキー
+
+        // メッセージを表示する関数
+        function showMessage(message, type = 'info') {
+            messageBox.textContent = message;
+            messageBox.className = 'message-box show'; // Reset and show
+            if (type === 'error') {
+                messageBox.style.backgroundColor = '#fee2e2'; // Light red for errors
+                messageBox.style.color = '#991b1b'; // Darker red text
+            } else {
+                messageBox.style.backgroundColor = '#fef3c7'; // Default yellow
+                messageBox.style.color = '#92400e';
+            }
+        }
+
+        // メッセージを非表示にする関数
+        function hideMessage() {
+            messageBox.classList.remove('show');
+        }
+
+        // くじを引く関数
+        function drawFortune() {
+            hideMessage(); // 以前のメッセージを非表示にする
+
+            const lastDrawTime = localStorage.getItem(FORTUNE_KEY);
+            const currentTime = new Date().getTime();
+            const oneDay = 24 * 60 * 60 * 1000; // 24時間（ミリ秒）
+
+            // 最後に引いた時間がある場合
+            if (lastDrawTime) {
+                // 24時間経過していない場合
+                if (currentTime - lastDrawTime < oneDay) {
+                    const timeLeft = oneDay - (currentTime - lastDrawTime);
+                    const hours = Math.floor(timeLeft / (1000 * 60 * 60));
+                    const minutes = Math.floor((timeLeft % (1000 * 60 * 60)) / (1000 * 60));
+                    showMessage(`くじは一日一回引けます。次回は${hours}時間${minutes}分後に引けます。`, 'error');
+                    drawButton.disabled = true; // ボタンを無効化
+                    return;
+                }
+            }
+
+            // 24時間以上経過しているか、初めて引く場合
+            let badDrawCount = parseInt(localStorage.getItem(BADDRAW_COUNT_KEY) || '0', 10);
+            let result;
+
+            // 10回に1回の確率で当選（10%OFF）
+            const randomNumber = Math.floor(Math.random() * 10);
+            if (randomNumber === 0) {
+                result = winningMessage10percent; // 10%OFFが当選
+                badDrawCount = 0; // 当選したらカウントをリセット
+            } else {
+                // 凶の回数が10回に達しているかチェック
+                if (badDrawCount >= 9) { // 9回出た後、次に引くと10回目
+                    result = badLuck5percentMessage; // 5%OFFクーポンが当たる
+                    badDrawCount = 0; // クーポンが当たったらカウントをリセット
+                } else {
+                    // ハズレの場合はおみくじの結果からランダムに選択
+                    const fortunesToDrawFrom = ['大吉', ...losingFortunes];
+                    const randomFortuneIndex = Math.floor(Math.random() * fortunesToDrawFrom.length);
+                    const drawnFortune = fortunesToDrawFrom[randomFortuneIndex];
+
+                    if (drawnFortune === '大吉') {
+                        result = winningMessage5percent;
+                        badDrawCount = 0; // クーポンが当たったらカウントをリセット
+                    } else {
+                        result = drawnFortune;
+                        // 結果が「凶」の場合、カウントを増やす
+                        if (result === '凶') {
+                            badDrawCount++;
+                        }
+                    }
+                }
+            }
+
+            // 結果を表示
+            fortuneDisplay.textContent = result;
+            fortuneDisplay.classList.remove('show'); // 一度非表示にしてアニメーションをリセット
+            void fortuneDisplay.offsetWidth; // Reflowを強制
+            fortuneDisplay.classList.add('show'); // アニメーションを再開
+
+            // 最後に引いた時間と凶の回数を更新
+            localStorage.setItem(FORTUNE_KEY, currentTime);
+            localStorage.setItem(BADDRAW_COUNT_KEY, badDrawCount.toString());
+            drawButton.disabled = true; // 引いた後ボタンを無効化
+
+            // 24時間後にボタンを再度有効にするためのタイマーを設定
+            setTimeout(() => {
+                checkDrawAvailability(); // 24時間経過後に再チェック
+            }, oneDay - (currentTime % oneDay));
+        }
+
+        // ボタンの有効/無効をチェックする関数
+        function checkDrawAvailability() {
+            const lastDrawTime = localStorage.getItem(FORTUNE_KEY);
+            const currentTime = new Date().getTime();
+            const oneDay = 24 * 60 * 60 * 1000;
+
+            if (lastDrawTime && (currentTime - lastDrawTime < oneDay)) {
+                drawButton.disabled = true;
+                const timeLeft = oneDay - (currentTime - lastDrawTime);
+                const hours = Math.floor(timeLeft / (1000 * 60 * 60));
+                const minutes = Math.floor((timeLeft % (1000 * 60 * 60)) / (1000 * 60));
+                showMessage(`くじは一日一回引けます。次回は${hours}時間${minutes}分後に引けます。`);
+            } else {
+                drawButton.disabled = false;
+                hideMessage();
+            }
+        }
+
+        // QRコードを生成する関数
+        function generateQRCode() {
+            // 現在のページのURLをQRコードのデータとして使用
+            const currentUrl = window.location.href;
+            new QRCode(qrcodeDiv, {
+                text: currentUrl,
+                width: 128,
+                height: 128,
+                colorDark : "#000000",
+                colorLight : "#ffffff",
+                correctLevel : QRCode.CorrectLevel.H
+            });
+        }
+
+        // ページ読み込み時にボタンの有効/無効をチェックし、QRコードを生成
+        window.onload = function() {
+            checkDrawAvailability();
+            generateQRCode();
+        };
+
+        // ボタンクリックイベントリスナー
+        drawButton.addEventListener('click', drawFortune);
+    </script>
+</body>
+</html>
